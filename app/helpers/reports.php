@@ -11,14 +11,27 @@ function isValidReportDate(?string $date): bool
     return $parsedDate && $parsedDate->format('Y-m-d') === $date;
 }
 
-function getUserIncomeDateRange(PDO $pdo, int $userId): ?array
+function getUserMovementDateRange(PDO $pdo, int $userId): ?array
 {
     $stmt = $pdo->prepare("
-        SELECT MIN(income_date), MAX(income_date)
-        FROM incomes
-        WHERE user_id = :user_id
+        SELECT MIN(fecha), MAX(fecha)
+        FROM (
+            SELECT income_date AS fecha
+            FROM incomes
+            WHERE user_id = :income_user_id
+
+            UNION ALL
+
+            SELECT e.expense_date AS fecha
+            FROM expenses e
+            INNER JOIN incomes i ON i.id = e.income_id
+            WHERE i.user_id = :expense_user_id
+        ) movimientos
     ");
-    $stmt->execute(['user_id' => $userId]);
+    $stmt->execute([
+        'income_user_id' => $userId,
+        'expense_user_id' => $userId,
+    ]);
 
     [$startDate, $endDate] = $stmt->fetch(PDO::FETCH_NUM);
 
@@ -65,7 +78,7 @@ function resolveReportPeriod(PDO $pdo, int $userId, ?string $period, ?string $fr
     }
 
     if ($period === 'todo') {
-        $dateRange = getUserIncomeDateRange($pdo, $userId);
+        $dateRange = getUserMovementDateRange($pdo, $userId);
 
         if (!$dateRange) {
             return null;

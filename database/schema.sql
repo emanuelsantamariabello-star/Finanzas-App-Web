@@ -45,6 +45,18 @@ CREATE TABLE IF NOT EXISTS auth_identities (
 ) ENGINE=InnoDB;
 
 -- =========================
+-- Tabla: login_attempts
+-- =========================
+CREATE TABLE IF NOT EXISTS login_attempts (
+  identifier_hash CHAR(64) NOT NULL,
+  attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  window_started DATETIME NOT NULL,
+  blocked_until DATETIME NULL,
+  PRIMARY KEY (identifier_hash),
+  KEY idx_login_attempts_window (window_started)
+) ENGINE=InnoDB;
+
+-- =========================
 -- Tabla: incomes
 -- =========================
 CREATE TABLE IF NOT EXISTS incomes (

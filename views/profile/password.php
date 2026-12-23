@@ -50,6 +50,7 @@ include dirname(__DIR__) . '/layouts/header.php';
                                name="new_password"
                                id="new_password"
                                class="form-control"
+                               minlength="8"
                                required>
 
                         <button type="button"
@@ -68,6 +69,7 @@ include dirname(__DIR__) . '/layouts/header.php';
                                name="confirm_password"
                                id="confirm_password"
                                class="form-control"
+                               minlength="8"
                                required>
 
                         <button type="button"
