@@ -297,6 +297,7 @@ database/migrations/2026_07_19_create_system_notifications.sql
 database/migrations/2026_08_08_create_auth_identities.sql
 database/migrations/2026_08_16_create_financial_events.sql
 database/migrations/2026_08_17_prepare_google_calendar.sql
+database/migrations/2026_12_23_create_login_attempts.sql
 ```
 
 Variable administrativa:

@@ -10,6 +10,7 @@ require_once __DIR__ . '/app/helpers/validator.php';
 require_once __DIR__ . '/app/helpers/csrf.php';
 require_once __DIR__ . '/app/helpers/admin.php';
 require_once __DIR__ . '/app/helpers/google_auth.php';
+require_once __DIR__ . '/app/helpers/login_throttle.php';
 require_once __DIR__ . '/app/helpers/financial_events.php';
 require_once __DIR__ . '/app/helpers/financial_accounts.php';
 require_once __DIR__ . '/app/config/database.php';
@@ -142,14 +143,18 @@ if ($action === 'register') {
     $username = trim(post('username', ''));
     $email    = trim(post('email', ''));
     $password = post('password', '', false);
-    $confirm  = post('confirm_password', '');
+    $confirm  = post('confirm_password', '', false);
 
     if (!$username || !$email || !$password || !$confirm) {
-        redirectError('Todos los campos son obligatorios');
+        redirectError('Todos los campos son obligatorios', REGISTER_PATH);
     }
 
     if ($password !== $confirm) {
-        redirectError('Las contraseñas no coinciden');
+        redirectError('Las contraseñas no coinciden', REGISTER_PATH);
+    }
+
+    if (strlen($password) < 8) {
+        redirectError('La contraseña debe tener mínimo 8 caracteres', REGISTER_PATH);
     }
 
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -204,11 +209,22 @@ if ($action === 'login') {
     $stmt->execute(['email' => $email]);
     $user = $stmt->fetch();
 
+    // La base trata como iguales variantes del correo (mayúsculas, tildes):
+    // si la cuenta existe, el límite se cuenta por su ID.
+    $loginSubject = $user ? 'user:' . $user['id'] : 'email:' . $email;
+
+    if (loginIsBlocked($pdo, $loginSubject)) {
+        redirectError('Demasiados intentos fallidos. Espera 15 minutos e intenta nuevamente.', LOGIN_PATH);
+    }
+
     if (!$user || !password_verify($password, $user['password'])) {
+    recordFailedLogin($pdo, $loginSubject);
     redirect(LOGIN_PATH, [
         'error' => 'Credenciales incorrectas. Verifica tu correo y contraseña.'
     ]);
 }
+    clearFailedLogins($pdo, $loginSubject);
+
     // Evitar fijar la sesión antigua: regenerar ID al iniciar sesión
     session_regenerate_id(true);
 
@@ -422,6 +438,10 @@ if ($action === 'change_password') {
 
     if ($new !== $confirm) {
         redirectError('Las contraseñas no coinciden', $back);
+    }
+
+    if (strlen($new) < 8) {
+        redirectError('La nueva contraseña debe tener mínimo 8 caracteres', $back);
     }
 
     $stmt = $pdo->prepare("SELECT password FROM users WHERE id = :id");

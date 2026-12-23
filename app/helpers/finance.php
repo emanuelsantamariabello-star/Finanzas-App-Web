@@ -19,7 +19,7 @@ function getFinancialTotals(PDO $pdo, int $userId, ?string $startDate = null, ?s
 
     if ($startDate && $endDate) {
         $incomeSql .= " AND income_date BETWEEN :inicio AND :fin";
-        $expenseSql .= " AND i.income_date BETWEEN :inicio AND :fin";
+        $expenseSql .= " AND e.expense_date BETWEEN :inicio AND :fin";
         $params['inicio'] = $startDate;
         $params['fin'] = $endDate;
     }
@@ -130,20 +130,26 @@ function getIncomeSummaries(PDO $pdo, int $userId, int $limit, int $offset, ?str
 function getBalanceEvolution(PDO $pdo, int $userId): array
 {
     $stmt = $pdo->prepare("
-        SELECT
-            i.income_date AS fecha,
-            SUM(i.amount - IFNULL(expense_totals.total_gastos, 0)) AS saldo_dia
-        FROM incomes i
-        LEFT JOIN (
-            SELECT income_id, SUM(amount) AS total_gastos
-            FROM expenses
-            GROUP BY income_id
-        ) expense_totals ON i.id = expense_totals.income_id
-        WHERE i.user_id = :user_id
-        GROUP BY i.income_date
-        ORDER BY i.income_date ASC
+        SELECT fecha, SUM(monto) AS saldo_dia
+        FROM (
+            SELECT income_date AS fecha, amount AS monto
+            FROM incomes
+            WHERE user_id = :income_user_id
+
+            UNION ALL
+
+            SELECT e.expense_date AS fecha, -e.amount AS monto
+            FROM expenses e
+            INNER JOIN incomes i ON i.id = e.income_id
+            WHERE i.user_id = :expense_user_id
+        ) movimientos
+        GROUP BY fecha
+        ORDER BY fecha ASC
     ");
-    $stmt->execute(['user_id' => $userId]);
+    $stmt->execute([
+        'income_user_id' => $userId,
+        'expense_user_id' => $userId,
+    ]);
 
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -161,7 +167,7 @@ function getCoachBreakdown(PDO $pdo, int $userId, ?string $startDate = null, ?st
     $params = ['user_id' => $userId];
 
     if ($startDate && $endDate) {
-        $sql .= " AND i.income_date BETWEEN :inicio AND :fin";
+        $sql .= " AND e.expense_date BETWEEN :inicio AND :fin";
         $params['inicio'] = $startDate;
         $params['fin'] = $endDate;
     } else {
@@ -212,7 +218,7 @@ function getExpenseDetails(PDO $pdo, int $userId, string $startDate, string $end
         FROM expenses e
         INNER JOIN incomes i ON i.id = e.income_id
         WHERE i.user_id = :user_id
-          AND i.income_date BETWEEN :inicio AND :fin
+          AND e.expense_date BETWEEN :inicio AND :fin
         ORDER BY e.expense_date ASC
     ");
     $stmt->execute([

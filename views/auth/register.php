@@ -59,6 +59,7 @@ $googleClientId = trim((string) ($_ENV['GOOGLE_CLIENT_ID'] ?? ''));
                      id="register_password"
                      name="password"
                      class="form-control"
+                     minlength="8"
                      required>
 
               <button type="button"
@@ -77,6 +78,7 @@ $googleClientId = trim((string) ($_ENV['GOOGLE_CLIENT_ID'] ?? ''));
                      id="register_confirm_password"
                      name="confirm_password"
                      class="form-control"
+                     minlength="8"
                      required>
 
               <button type="button"
